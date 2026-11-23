@@ -281,3 +281,44 @@ def test_whitespace_around_inline_tags_with_out_callback() -> None:
     h.feed("Alpha <span> Beta</span>")
     h.close()
     assert "".join(chunks) == "Alpha Beta"
+
+
+@pytest.mark.parametrize(
+    "html,inline_links,expected",
+    [
+        # Whitespace at one edge of link text or inline code gets a space at
+        # the other edge too (#376).  Text without it stays as it is.
+        (
+            '<a href="http://example.com" title="T"> first example</a>',
+            True,
+            '[ first example ](http://example.com "T")\n\n',
+        ),
+        # A space at the end of link text, directly followed by more text,
+        # goes after the link.
+        ('<a href="/x">text </a>after', True, "[text](/x) after\n\n"),
+        ('<a href="/x">text </a>after', False, "[text][1] after\n\n   [1]: /x\n\n"),
+        ('<a href="/x">text </a> after', True, "[ text ](/x) after\n\n"),
+        # Then a space at the start goes too, to keep the brackets symmetric.
+        ('<a href="/x"> text </a>after', True, "[text](/x) after\n\n"),
+        ('<a href="/x">text </a><b>bold</b>', True, "[text](/x) **bold**\n\n"),
+        # Not a space that was not in the html.
+        ('<a href="/x"> text</a>after', True, "[ text ](/x)after\n\n"),
+        ('before <a href="/x"> text</a>', True, "before [ text ](/x)\n\n"),
+        ('<a href="/x"> spaced</a>', False, "[ spaced ][1]\n\n   [1]: /x\n\n"),
+        ('<a href="/x">\nboth\n</a>', True, "[ both ](/x)\n\n"),
+        ('<a href="/x">none</a>', True, "[none](/x)\n\n"),
+        ("<code> x</code>", True, "` x `\n\n"),
+        ("<code>x</code>", True, "`x`\n\n"),
+        # A url as link text becomes an automatic link, also with whitespace
+        # around it (#329).
+        (
+            'Visit: <a href="http://example.com"> http://example.com </a>',
+            True,
+            "Visit: <http://example.com>\n\n",
+        ),
+    ],
+)
+def test_whitespace_at_edges_of_links_and_code(html, inline_links, expected) -> None:
+    h = html2text.HTML2Text()
+    h.inline_links = inline_links
+    assert h.handle(html) == expected
