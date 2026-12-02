@@ -273,3 +273,11 @@ def test_whitespace_around_inline_tags(html, ignore_emphasis, expected) -> None:
     h = html2text.HTML2Text()
     h.ignore_emphasis = ignore_emphasis
     assert h.handle(html) == expected
+
+
+def test_whitespace_around_inline_tags_with_out_callback() -> None:
+    chunks: list[str] = []
+    h = html2text.HTML2Text(out=chunks.append, bodywidth=0)
+    h.feed("Alpha <span> Beta</span>")
+    h.close()
+    assert "".join(chunks) == "Alpha Beta"

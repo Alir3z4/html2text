@@ -90,13 +90,11 @@ class HTML2Text(html.parser.HTMLParser):
         self.close_quote = config.CLOSE_QUOTE  # covered in cli
         self.include_sup_sub = config.INCLUDE_SUP_SUB  # covered in cli
 
-        if out is None:
-            self.out = self.outtextf
-        else:
-            self.out = out
-
         # empty list to store output characters before they are "joined"
         self.outtextlist: List[str] = []
+
+        self._write = self.outtextlist.append if out is None else out
+        self.out = self.outtextf
 
         self.quiet = 0
         self.p_p = 0  # number of newline character to print before next output
@@ -156,7 +154,7 @@ class HTML2Text(html.parser.HTMLParser):
             return markdown
 
     def outtextf(self, s: str) -> None:
-        self.outtextlist.append(s)
+        self._write(s)
         if s:
             self.lastWasNL = s[-1] == "\n"
             self.lastWasSpace = s[-1] == " "
