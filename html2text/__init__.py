@@ -90,13 +90,11 @@ class HTML2Text(html.parser.HTMLParser):
         self.close_quote = config.CLOSE_QUOTE  # covered in cli
         self.include_sup_sub = config.INCLUDE_SUP_SUB  # covered in cli
 
-        if out is None:
-            self.out = self.outtextf
-        else:
-            self.out = out
-
         # empty list to store output characters before they are "joined"
         self.outtextlist: List[str] = []
+
+        self._write = self.outtextlist.append if out is None else out
+        self.out = self.outtextf
 
         self.quiet = 0
         self.p_p = 0  # number of newline character to print before next output
@@ -119,6 +117,7 @@ class HTML2Text(html.parser.HTMLParser):
         self.quote = False
         self.br_toggle = ""
         self.lastWasNL = False
+        self.lastWasSpace = False
         self.lastWasList = False
         self.style = 0
         self.style_def: Dict[str, Dict[str, str]] = {}
@@ -137,6 +136,14 @@ class HTML2Text(html.parser.HTMLParser):
         self.preceding_stressed = False
         self.preceding_data = ""
         self.current_tag = ""
+        # Where the "[" of the current link text and the opening backtick of
+        # inline code are in outtextlist, see pad_edges.
+        self.link_open_index: Optional[int] = None
+        self.code_open_index: Optional[int] = None
+        # After link text that ends with a space: where that space and the
+        # "[" are in outtextlist, and the length of outtextlist after the
+        # link.  See move_link_space.
+        self.link_space: Optional[Tuple[int, int, int]] = None
 
         config.UNIFIABLE["nbsp"] = "&nbsp_place_holder;"
 
@@ -154,10 +161,71 @@ class HTML2Text(html.parser.HTMLParser):
         else:
             return markdown
 
+    def pad_edges(self, open_index: Optional[int]) -> Tuple[bool, bool]:
+        """Make whitespace at the edges of link text or inline code symmetric.
+
+        Called just before the closing mark.  When the text since the opening
+        mark (at open_index in outtextlist) starts or ends with whitespace,
+        but not both, add a space at the other edge: "[ text ]" instead of
+        "[ text]", as the whitespace in the html is not meant to be
+        lopsided.  Text without whitespace at the edges stays as it is.
+
+        Returns whether a space was added after the opening mark, and
+        whether one was added before the closing mark.
+        """
+        if open_index is None or open_index >= len(self.outtextlist):
+            return False, False
+        inner = "".join(self.outtextlist[open_index + 1 :])
+        if not inner.strip():
+            return False, False
+        leading = inner[0].isspace()
+        # A pending space is written before the closing mark.
+        trailing = inner[-1].isspace() or self.space
+        if leading and not trailing:
+            self.space = True
+            return False, True
+        if trailing and not leading:
+            self.outtextlist[open_index] += " "
+            return True, False
+        return False, False
+
+    def move_link_space(self, data: str) -> None:
+        """Move the space at the end of link text after the link.
+
+        Called with the first data written after a link whose text ends with
+        a space.  When that data does not start with whitespace, the space
+        goes after the link, so the link is not glued to the next word:
+        "[text](url) after" instead of "[text ](url)after".  A space after
+        the "[" goes away too, so the brackets stay symmetric: "[text](url)
+        after" also for " text ".
+        """
+        if self.link_space is None:
+            return
+        space_index, open_index, length = self.link_space
+        if length == -1:
+            # Still writing the closing part of the link itself.
+            return
+        self.link_space = None
+        if len(self.outtextlist) != length or not data or data[0].isspace():
+            # Something was written in between, like a space or a newline.
+            return
+        if not self.outtextlist[space_index].endswith(" "):
+            return
+        self.outtextlist[space_index] = self.outtextlist[space_index][:-1]
+        if self.outtextlist[open_index].endswith(" "):
+            # "[ " from pad_edges.
+            self.outtextlist[open_index] = self.outtextlist[open_index][:-1]
+        elif open_index + 1 < len(self.outtextlist) and self.outtextlist[
+            open_index + 1
+        ].startswith(" "):
+            self.outtextlist[open_index + 1] = self.outtextlist[open_index + 1][1:]
+        self.out(" ")
+
     def outtextf(self, s: str) -> None:
-        self.outtextlist.append(s)
+        self._write(s)
         if s:
             self.lastWasNL = s[-1] == "\n"
+            self.lastWasSpace = s[-1] == " "
 
     def finish(self) -> str:
         self.close()
@@ -474,8 +542,13 @@ class HTML2Text(html.parser.HTMLParser):
                 self.handle_emphasis(start, tag_style, parent_style)
 
         if tag in ["kbd", "code", "tt"] and not self.pre:
+            if self.code:
+                self.pad_edges(self.code_open_index)
+                self.code_open_index = None
             self.o("`")  # TODO: `` `this` ``
             self.code = not self.code
+            if self.code:
+                self.code_open_index = len(self.outtextlist) - 1
 
         if tag == "abbr":
             if start:
@@ -530,6 +603,31 @@ class HTML2Text(html.parser.HTMLParser):
                             self.o("[")
                             self.empty_link = False
                             self.maybe_automatic_link = None
+                        else:
+                            _, padded_end = self.pad_edges(self.link_open_index)
+                            if padded_end:
+                                # Not in the html: keep it inside the link.
+                                space_index: Optional[int] = None
+                            elif self.space:
+                                # Written as its own piece before the "]".
+                                space_index = len(self.outtextlist)
+                            elif self.outtextlist and self.outtextlist[-1].endswith(
+                                " "
+                            ):
+                                space_index = len(self.outtextlist) - 1
+                            else:
+                                space_index = None
+                            if (
+                                space_index is not None
+                                and self.link_open_index is not None
+                            ):
+                                # Armed after the closing part, below.
+                                self.link_space = (
+                                    space_index,
+                                    self.link_open_index,
+                                    -1,
+                                )
+                        self.link_open_index = None
                         if self.inline_links:
                             self.p_p = 0
                             title = a.get("title") or ""
@@ -544,6 +642,14 @@ class HTML2Text(html.parser.HTMLParser):
                                 a_props = AnchorElement(a, self.acount, self.outcount)
                                 self.a.append(a_props)
                             self.o("][" + str(a_props.count) + "]")
+                        if self.link_space is not None:
+                            # The link is written: check the next data.
+                            space_index, open_index, _ = self.link_space
+                            self.link_space = (
+                                space_index,
+                                open_index,
+                                len(self.outtextlist),
+                            )
 
         if tag == "img" and start and not self.ignore_images:
             if "src" in attrs and attrs["src"] is not None:
@@ -830,7 +936,10 @@ class HTML2Text(html.parser.HTMLParser):
                 self.br_toggle = ""
 
             if self.space:
-                if not self.lastWasNL:
+                # Whitespace around an inline tag, like "<b>a </b> b", is one
+                # space, as in a browser: the space before the tag has already
+                # been written.
+                if not self.lastWasNL and not self.lastWasSpace:
                     self.out(" ")
                 self.space = False
 
@@ -866,6 +975,7 @@ class HTML2Text(html.parser.HTMLParser):
                     self.out("  *[" + abbr + "]: " + definition + "\n")
 
             self.p_p = 0
+            self.move_link_space(data)
             self.out(data)
             self.outcount += 1
 
@@ -895,15 +1005,21 @@ class HTML2Text(html.parser.HTMLParser):
         if self.maybe_automatic_link is not None:
             href = self.maybe_automatic_link
             if (
-                href == data
+                href == data.strip()
                 and self.absolute_url_matcher.match(href)
                 and self.use_automatic_links
             ):
-                self.o("<" + data + ">")
+                # Whitespace around the url goes around the automatic link.
+                if data[0].isspace():
+                    self.space = True
+                self.o("<" + href + ">")
+                if data[-1].isspace():
+                    self.space = True
                 self.empty_link = False
                 return
             else:
                 self.o("[")
+                self.link_open_index = len(self.outtextlist) - 1
                 self.maybe_automatic_link = None
                 self.empty_link = False
 

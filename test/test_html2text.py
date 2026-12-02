@@ -254,3 +254,71 @@ def test_strong_emptied() -> None:
     h.strong_mark = ""
     string = "A <b>B</b> <i>C</i>."
     assert h.handle(string) == "A B _C_.\n\n"
+
+
+@pytest.mark.parametrize(
+    "html,ignore_emphasis,expected",
+    [
+        # Whitespace on both sides of an inline tag is one space, as in a
+        # browser: templates often put tags on their own lines.
+        ("<p><span>Label:\n</span>\nText</p>", False, "Label: Text\n\n"),
+        ("<p>a <span> b </span> c</p>", False, "a b c\n\n"),
+        ("<p><strong>Label:\n</strong>\nText</p>", True, "Label: Text\n\n"),
+        ("<p>a <em>b </em> c</p>", True, "a b c\n\n"),
+        # A line break keeps its two spaces.
+        ("<p>a<br>b</p>", False, "a  \nb\n\n"),
+    ],
+)
+def test_whitespace_around_inline_tags(html, ignore_emphasis, expected) -> None:
+    h = html2text.HTML2Text()
+    h.ignore_emphasis = ignore_emphasis
+    assert h.handle(html) == expected
+
+
+def test_whitespace_around_inline_tags_with_out_callback() -> None:
+    chunks: list[str] = []
+    h = html2text.HTML2Text(out=chunks.append, bodywidth=0)
+    h.feed("Alpha <span> Beta</span>")
+    h.close()
+    assert "".join(chunks) == "Alpha Beta"
+
+
+@pytest.mark.parametrize(
+    "html,inline_links,expected",
+    [
+        # Whitespace at one edge of link text or inline code gets a space at
+        # the other edge too (#376).  Text without it stays as it is.
+        (
+            '<a href="http://example.com" title="T"> first example</a>',
+            True,
+            '[ first example ](http://example.com "T")\n\n',
+        ),
+        # A space at the end of link text, directly followed by more text,
+        # goes after the link.
+        ('<a href="/x">text </a>after', True, "[text](/x) after\n\n"),
+        ('<a href="/x">text </a>after', False, "[text][1] after\n\n   [1]: /x\n\n"),
+        ('<a href="/x">text </a> after', True, "[ text ](/x) after\n\n"),
+        # Then a space at the start goes too, to keep the brackets symmetric.
+        ('<a href="/x"> text </a>after', True, "[text](/x) after\n\n"),
+        ('<a href="/x">text </a><b>bold</b>', True, "[text](/x) **bold**\n\n"),
+        # Not a space that was not in the html.
+        ('<a href="/x"> text</a>after', True, "[ text ](/x)after\n\n"),
+        ('before <a href="/x"> text</a>', True, "before [ text ](/x)\n\n"),
+        ('<a href="/x"> spaced</a>', False, "[ spaced ][1]\n\n   [1]: /x\n\n"),
+        ('<a href="/x">\nboth\n</a>', True, "[ both ](/x)\n\n"),
+        ('<a href="/x">none</a>', True, "[none](/x)\n\n"),
+        ("<code> x</code>", True, "` x `\n\n"),
+        ("<code>x</code>", True, "`x`\n\n"),
+        # A url as link text becomes an automatic link, also with whitespace
+        # around it (#329).
+        (
+            'Visit: <a href="http://example.com"> http://example.com </a>',
+            True,
+            "Visit: <http://example.com>\n\n",
+        ),
+    ],
+)
+def test_whitespace_at_edges_of_links_and_code(html, inline_links, expected) -> None:
+    h = html2text.HTML2Text()
+    h.inline_links = inline_links
+    assert h.handle(html) == expected
