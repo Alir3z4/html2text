@@ -233,6 +233,28 @@ def get_baseline(fn):
     return cleanup_eol(out)
 
 
+@pytest.mark.parametrize("inline_links", [False, True])
+def test_protect_links_preserves_relative_destination_and_prose_wrapping(inline_links):
+    destination = "docs/alpha-beta-gamma-delta-epsilon/help.html"
+    converter = html2text.HTML2Text(bodywidth=20)
+    converter.protect_links = True
+    converter.inline_links = inline_links
+    markdown = converter.handle(
+        f'<p>alpha-beta-gamma-delta-epsilon <a href="{destination}">Details</a></p>'
+    )
+    assert f"<{destination}>" in markdown
+    assert "alpha-beta-gamma-\ndelta-epsilon" in markdown
+
+
+def test_protect_links_preserves_autolink():
+    destination = "https://example.org/long-auto-link-destination"
+    converter = html2text.HTML2Text(bodywidth=24)
+    converter.protect_links = True
+    assert f"<{destination}>" in converter.handle(
+        f'<p>Before <a href="{destination}">{destination}</a> after.</p>'
+    )
+
+
 def test_tag_callback():
     def _skip_certain_tags(h2t, tag, attrs, start):
         if tag == "b":

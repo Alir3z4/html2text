@@ -5,7 +5,7 @@ import html.parser
 import re
 import string
 import urllib.parse as urlparse
-from textwrap import wrap
+from textwrap import TextWrapper
 from typing import Dict, List, Optional, Tuple, Union
 
 from . import config
@@ -30,6 +30,30 @@ from .utils import (
 )
 
 __version__ = __version_tuple__
+
+
+class _ProtectedLinkWrapper(TextWrapper):
+    """Keep link destinations in one chunk while wrapping Markdown text."""
+
+    _protected_link = re.compile(
+        r"(?:(?<=\]\()|(?<=\]: ))<[^<>\n]*>|<[A-Za-z][A-Za-z0-9+.-]*:[^<>\s]*>"
+    )
+
+    def _split(self, text: str) -> List[str]:
+        links = iter(self._protected_link.finditer(text))
+        link = next(links, None)
+        chunks: List[str] = []
+        start = 0
+        end = 0
+        for chunk in super()._split(text):
+            end += len(chunk)
+            while link is not None and link.end() <= end:
+                link = next(links, None)
+            if link is None or end <= link.start():
+                chunks.append(text[start:end])
+                start = end
+        return chunks
+
 
 # TODO:
 # Support decoded entities with UNIFIABLE.
@@ -961,6 +985,7 @@ class HTML2Text(html.parser.HTMLParser):
         if not self.body_width:
             return text
 
+        wrapper = _ProtectedLinkWrapper if self.protect_links else TextWrapper
         result = ""
         newlines = 0
         # I cannot think of a better solution for now.
@@ -989,12 +1014,11 @@ class HTML2Text(html.parser.HTMLParser):
                         # blockquote continuation: add the greater than symbol
                         # to the new lines
                         indent = "> "
-                    wrapped = wrap(
-                        para,
-                        self.body_width,
+                    wrapped = wrapper(
+                        width=self.body_width,
                         break_long_words=False,
                         subsequent_indent=indent,
-                    )
+                    ).wrap(para)
                     result += "\n".join(wrapped)
                     if para.endswith("  "):
                         result += "  \n"
