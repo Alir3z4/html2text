@@ -1,3 +1,8 @@
+Unreleased
+==========
+
+* Fix #425: Keep protected link destinations together when wrapping paragraphs.
+
 2025.4.15
 =========
 ----
