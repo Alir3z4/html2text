@@ -1,3 +1,11 @@
+Unreleased
+==========
+----
+
+* Strip line breaks out of link urls, titles and abbreviation definitions so
+  they stay inside the markdown construct they are written into.
+
+
 2025.4.15
 =========
 ----

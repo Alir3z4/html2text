@@ -99,6 +99,15 @@ RE_MD_DASH_MATCHER = re.compile(
     """,
     flags=re.MULTILINE | re.VERBOSE,
 )
+
+# Tabs and line breaks inside a url. Browsers drop these, and leaving them in
+# ends the markdown link the url is written into.
+RE_URL_BREAK = re.compile(r"[\t\r\n]")
+
+# A line break, with the whitespace around it, inside a title or a label that
+# has to stay on one line to remain part of its markdown construct.
+RE_LINE_BREAK = re.compile(r"\s*[\r\n]+\s*")
+
 RE_SLASH_CHARS = r"\`*_{}[]()#+-.!"
 RE_MD_BACKSLASH_MATCHER = re.compile(
     r"""

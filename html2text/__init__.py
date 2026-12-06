@@ -25,7 +25,9 @@ from .utils import (
     hn,
     list_numbering_start,
     pad_tables_in_text,
+    single_line,
     skipwrap,
+    strip_url_breaks,
     unifiable_n,
 )
 
@@ -498,8 +500,8 @@ class HTML2Text(html.parser.HTMLParser):
             self.quote = not self.quote
 
         def link_url(self: HTML2Text, link: str, title: str = "") -> None:
-            url = urlparse.urljoin(self.baseurl, link)
-            title = ' "{}"'.format(title) if title.strip() else ""
+            url = strip_url_breaks(urlparse.urljoin(self.baseurl, link))
+            title = ' "{}"'.format(single_line(title)) if title.strip() else ""
             self.o("]({url}{title})".format(url=escape_md(url), title=title))
 
         if tag == "a" and not self.ignore_links:
@@ -574,7 +576,7 @@ class HTML2Text(html.parser.HTMLParser):
                         and escape_md(alt) == href
                         and self.absolute_url_matcher.match(href)
                     ):
-                        self.o("<" + escape_md(alt) + ">")
+                        self.o("<" + strip_url_breaks(escape_md(alt)) + ">")
                         self.empty_link = False
                         return
                     else:
@@ -590,9 +592,8 @@ class HTML2Text(html.parser.HTMLParser):
                     self.o("![" + escape_md(alt) + "]")
                     if self.inline_links:
                         href = attrs.get("href") or ""
-                        self.o(
-                            "(" + escape_md(urlparse.urljoin(self.baseurl, href)) + ")"
-                        )
+                        url = strip_url_breaks(urlparse.urljoin(self.baseurl, href))
+                        self.o("(" + escape_md(url) + ")")
                     else:
                         i = self.previousIndex(attrs)
                         if i is not None:
@@ -847,10 +848,12 @@ class HTML2Text(html.parser.HTMLParser):
                             "   ["
                             + str(link.count)
                             + "]: "
-                            + urlparse.urljoin(self.baseurl, link.attrs["href"])
+                            + strip_url_breaks(
+                                urlparse.urljoin(self.baseurl, link.attrs["href"])
+                            )
                         )
                         if "title" in link.attrs and link.attrs["title"] is not None:
-                            self.out(" (" + link.attrs["title"] + ")")
+                            self.out(" (" + single_line(link.attrs["title"]) + ")")
                         self.out("\n")
                     else:
                         newa.append(link)
@@ -863,7 +866,13 @@ class HTML2Text(html.parser.HTMLParser):
 
             if self.abbr_list and force == "end":
                 for abbr, definition in self.abbr_list.items():
-                    self.out("  *[" + abbr + "]: " + definition + "\n")
+                    self.out(
+                        "  *["
+                        + single_line(abbr)
+                        + "]: "
+                        + single_line(definition)
+                        + "\n"
+                    )
 
             self.p_p = 0
             self.out(data)
@@ -899,7 +908,7 @@ class HTML2Text(html.parser.HTMLParser):
                 and self.absolute_url_matcher.match(href)
                 and self.use_automatic_links
             ):
-                self.o("<" + data + ">")
+                self.o("<" + strip_url_breaks(data) + ">")
                 self.empty_link = False
                 return
             else:

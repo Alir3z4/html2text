@@ -251,6 +251,21 @@ def escape_md_section(text: str, snob: bool = False) -> str:
     return text
 
 
+def strip_url_breaks(url: str) -> str:
+    """
+    Drops the tabs and line breaks a browser would drop from a url, so that a
+    url taken from the document cannot end the markdown link holding it.
+    """
+    return config.RE_URL_BREAK.sub("", url)
+
+
+def single_line(text: str) -> str:
+    """
+    Folds a title or a label onto one line, for the same reason.
+    """
+    return config.RE_LINE_BREAK.sub(" ", text)
+
+
 def reformat_table(lines: List[str], right_margin: int) -> List[str]:
     """
     Given the lines of a table
