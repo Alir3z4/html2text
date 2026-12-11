@@ -1,3 +1,12 @@
+Unreleased
+==========
+----
+
+* Keep an unmatched ``</script>``, ``</style>``, ``</head>`` or
+  ``</blockquote>`` from driving the matching counter negative, which let the
+  contents of the next ``<script>`` or ``<style>`` element reach the output.
+
+
 2025.4.15
 =========
 ----

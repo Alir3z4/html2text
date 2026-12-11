@@ -391,13 +391,13 @@ class HTML2Text(html.parser.HTMLParser):
         if tag in ["head", "style", "script"]:
             if start:
                 self.quiet += 1
-            else:
+            elif self.quiet > 0:
                 self.quiet -= 1
 
         if tag == "style":
             if start:
                 self.style += 1
-            else:
+            elif self.style > 0:
                 self.style -= 1
 
         if tag in ["body"]:
@@ -410,7 +410,8 @@ class HTML2Text(html.parser.HTMLParser):
                 self.start = True
                 self.blockquote += 1
             else:
-                self.blockquote -= 1
+                if self.blockquote > 0:
+                    self.blockquote -= 1
                 self.p()
 
         if tag in ["em", "i", "u"] and not self.ignore_emphasis:

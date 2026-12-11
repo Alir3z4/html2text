@@ -1,0 +1,7 @@
+<p>before</p>
+</script>
+<script>var leak = "<img src=x onerror=alert(1)>";</script>
+</style>
+<style>.leak { background: url("<img src=x onerror=alert(1)>") }</style>
+</head>
+<p>after</p>
