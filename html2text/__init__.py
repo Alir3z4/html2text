@@ -647,10 +647,11 @@ class HTML2Text(html.parser.HTMLParser):
                     # unordered list inside an ordered list.
                     # https://spec.commonmark.org/0.28/#motivation
                     # TODO: line up <ol><li>s > 9 correctly.
-                    parent_list = None
-                    for list in self.list:
-                        self.list_code_indent += "   " if parent_list == "ol" else "  "
-                        parent_list = list.name
+                    # The quote marker already provides the outer separator.
+                    if self.list and not self.blockquote:
+                        self.list_code_indent = "  "
+                    for parent in self.list[:-1]:
+                        self.list_code_indent += "   " if parent.name == "ol" else "  "
                     self.o(self.list_code_indent)
 
                 if li.name == "ul":
@@ -961,6 +962,15 @@ class HTML2Text(html.parser.HTMLParser):
         if not self.body_width:
             return text
 
+        def is_quoted_list_item(line: str) -> bool:
+            if not line.startswith(">"):
+                return False
+            content = line.lstrip("> ")
+            return bool(
+                config.RE_ORDERED_LIST_MATCHER.match(content)
+                or config.RE_UNORDERED_LIST_MATCHER.match(content)
+            )
+
         result = ""
         newlines = 0
         # I cannot think of a better solution for now.
@@ -977,7 +987,8 @@ class HTML2Text(html.parser.HTMLParser):
             if start_code:
                 result += para + "\n"
             elif len(para) > 0:
-                if not skipwrap(
+                quoted_item = not self.google_doc and is_quoted_list_item(para)
+                if (not quoted_item or self.wrap_list_items) and not skipwrap(
                     para, self.wrap_links, self.wrap_list_items, self.wrap_tables
                 ):
                     indent = ""
@@ -995,6 +1006,9 @@ class HTML2Text(html.parser.HTMLParser):
                         break_long_words=False,
                         subsequent_indent=indent,
                     )
+                    # A continuation starting with a dash can create another item.
+                    if quoted_item and any(is_quoted_list_item(s) for s in wrapped[1:]):
+                        wrapped = [para]
                     result += "\n".join(wrapped)
                     if para.endswith("  "):
                         result += "  \n"
