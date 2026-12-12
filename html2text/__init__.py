@@ -980,19 +980,23 @@ class HTML2Text(html.parser.HTMLParser):
                 if not skipwrap(
                     para, self.wrap_links, self.wrap_list_items, self.wrap_tables
                 ):
+                    initial_indent = ""
                     indent = ""
                     if para.startswith("  " + self.ul_item_mark):
                         # list item continuation: add a double indent to the
                         # new lines
                         indent = "    "
-                    elif para.startswith("> "):
-                        # blockquote continuation: add the greater than symbol
-                        # to the new lines
-                        indent = "> "
+                    elif quote := re.match(r">(?: ?>)* ", para):
+                        # Nested quotes can start with either ">> " or "> > ".
+                        indent = quote.group()
+                        if para[len(indent) :].strip():
+                            initial_indent = indent
+                            para = para[len(indent) :]
                     wrapped = wrap(
                         para,
                         self.body_width,
                         break_long_words=False,
+                        initial_indent=initial_indent,
                         subsequent_indent=indent,
                     )
                     result += "\n".join(wrapped)
