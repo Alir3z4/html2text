@@ -254,3 +254,25 @@ def test_strong_emptied() -> None:
     h.strong_mark = ""
     string = "A <b>B</b> <i>C</i>."
     assert h.handle(string) == "A B _C_.\n\n"
+
+
+def test_wrap_nested_blockquote() -> None:
+    html = "<blockquote><blockquote>one two three four</blockquote></blockquote>after"
+    assert html2text.html2text(html, bodywidth=10) == (
+        "> > one\n> > two\n> > three\n> > four\n\nafter\n\n"
+    )
+
+
+def test_wrap_nested_blockquote_after_text() -> None:
+    html = (
+        "<blockquote>Outer<blockquote>one two three four</blockquote>"
+        "End</blockquote>after"
+    )
+    result = html2text.html2text(html, bodywidth=10)
+    assert ">> one two\n>> three\n>> four\n" in result
+    assert result.endswith("> End\n\nafter\n\n")
+
+
+def test_wrap_blockquote_narrower_than_prefix() -> None:
+    html = "<blockquote>" * 3 + "one two" + "</blockquote>" * 3
+    assert html2text.html2text(html, bodywidth=3) == "> > > one\n> > > two\n\n"

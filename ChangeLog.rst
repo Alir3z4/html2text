@@ -1,3 +1,8 @@
+Unreleased
+==========
+
+* Preserve nested blockquote markers on wrapped lines.
+
 2025.4.15
 =========
 ----
