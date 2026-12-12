@@ -254,3 +254,31 @@ def test_strong_emptied() -> None:
     h.strong_mark = ""
     string = "A <b>B</b> <i>C</i>."
     assert h.handle(string) == "A B _C_.\n\n"
+
+
+@pytest.mark.parametrize("from_file", [False, True])
+def test_cli_strict_decode_error_keeps_stdout_empty(tmp_path, from_file):
+    data = b"<p>caf\xe9</p>"
+    cmd = [sys.executable, "-m", "html2text", "--decode-errors=strict"]
+    if from_file:
+        path = tmp_path / "latin1.html"
+        path.write_bytes(data)
+        cmd.extend([str(path), "utf-8"])
+    result = subprocess.run(cmd, input=data, capture_output=True)
+    assert result.returncode == 1
+    assert result.stdout == b""
+    assert b"utf-8" in result.stderr
+    assert b"--decode-errors=replace" in result.stderr
+    assert b"Traceback" not in result.stderr
+
+
+def test_cli_explicit_input_encoding(tmp_path):
+    path = tmp_path / "latin1.html"
+    path.write_bytes(b"<p>caf\xe9</p>")
+    result = subprocess.run(
+        [sys.executable, "-X", "utf8", "-m", "html2text", str(path), "latin-1"],
+        capture_output=True,
+    )
+    assert result.returncode == 0
+    assert result.stdout.decode("utf-8").strip() == "caf\u00e9"
+    assert result.stderr == b""
