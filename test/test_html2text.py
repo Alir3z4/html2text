@@ -254,3 +254,36 @@ def test_strong_emptied() -> None:
     h.strong_mark = ""
     string = "A <b>B</b> <i>C</i>."
     assert h.handle(string) == "A B _C_.\n\n"
+
+
+@pytest.mark.parametrize("pad_tables", [False, True])
+def test_markdown_table_caption_is_separate(pad_tables):
+    h = html2text.HTML2Text()
+    h.pad_tables = pad_tables
+    result = h.handle(
+        "<p>Introduction</p><table><caption>Daily <em>totals</em></caption>"
+        "<thead><tr><th>Item</th><th>Count</th></tr></thead>"
+        "<tbody><tr><td>Apples</td><td>4</td></tr></tbody></table>"
+        "<p>Conclusion</p>"
+    )
+    normalized = "\n".join(line.rstrip() for line in result.strip().splitlines())
+    intro, caption, table, conclusion = normalized.split("\n\n", 3)
+    assert intro == "Introduction"
+    assert caption == "Daily _totals_"
+    assert "Item" in table and "Count" in table
+    assert "Apples" in table and "4" in table
+    assert conclusion.strip() == "Conclusion"
+
+
+def test_padded_table_caption_wraps_before_table():
+    h = html2text.HTML2Text(bodywidth=20)
+    h.pad_tables = True
+    result = h.handle(
+        "<table><caption>A caption long enough to wrap</caption>"
+        "<tr><th>Item</th><th>Count</th></tr>"
+        "<tr><td>Apples</td><td>4</td></tr></table>"
+    )
+    caption, table = result.strip().split("\n\n", 1)
+    assert caption.split() == "A caption long enough to wrap".split()
+    assert len(caption.splitlines()) > 1
+    assert table.startswith("| Item")
