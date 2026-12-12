@@ -8,16 +8,6 @@ from ._version import __version_tuple__ as __version__
 def main() -> None:
     baseurl = ""
 
-    class bcolors:
-        HEADER = "\033[95m"
-        OKBLUE = "\033[94m"
-        OKGREEN = "\033[92m"
-        WARNING = "\033[93m"
-        FAIL = "\033[91m"
-        ENDC = "\033[0m"
-        BOLD = "\033[1m"
-        UNDERLINE = "\033[4m"
-
     p = argparse.ArgumentParser()
     p.add_argument(
         "--default-image-alt",
@@ -290,11 +280,11 @@ def main() -> None:
     try:
         html = data.decode(args.encoding, args.decode_errors)
     except UnicodeDecodeError as err:
-        warning = bcolors.WARNING + "Warning:" + bcolors.ENDC
-        warning += " Use the " + bcolors.OKGREEN
-        warning += "--decode-errors=ignore" + bcolors.ENDC + " flag."
-        print(warning)
-        raise err
+        p.exit(
+            1,
+            f"{p.prog}: {err}\n"
+            "Specify the input encoding or use --decode-errors=replace.\n",
+        )
 
     h = HTML2Text(baseurl=baseurl)
     # handle options
