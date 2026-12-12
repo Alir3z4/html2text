@@ -254,3 +254,34 @@ def test_strong_emptied() -> None:
     h.strong_mark = ""
     string = "A <b>B</b> <i>C</i>."
     assert h.handle(string) == "A B _C_.\n\n"
+
+
+@pytest.mark.parametrize(
+    "outer, inner, expected",
+    [
+        ("ul", "ol", ["> * A", ">   1. B", "> * C"]),
+        ("ol", "ul", ["> 1. A", ">    * B", "> 2. C"]),
+    ],
+)
+def test_list_indent_in_blockquote(outer, inner, expected):
+    html = (
+        f"<blockquote><{outer}><li>A<{inner}><li>B</li></{inner}></li>"
+        f"<li>C</li></{outer}></blockquote>"
+    )
+    assert html2text.html2text(html).splitlines()[:3] == expected
+
+
+@pytest.mark.parametrize("wrap_items", [False, True])
+def test_quoted_list_does_not_wrap_into_extra_items(wrap_items):
+    h = html2text.HTML2Text(bodywidth=12)
+    h.wrap_list_items = wrap_items
+    html = "<blockquote><ul><li>item one - more</li><li>next</li></ul></blockquote>"
+    assert h.handle(html).splitlines()[:2] == ["> * item one - more", "> * next"]
+
+
+def test_quoted_list_wrap_option():
+    html = "<blockquote><ul><li>one two three</li></ul></blockquote>"
+    h = html2text.HTML2Text(bodywidth=12)
+    assert h.handle(html).splitlines()[0] == "> * one two three"
+    h.wrap_list_items = True
+    assert h.handle(html).splitlines()[:2] == ["> * one two", "> three"]

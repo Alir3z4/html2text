@@ -1,3 +1,10 @@
+Unreleased
+==========
+
+* Remove extra spaces before list markers in blockquotes while preserving
+  nested list indentation. Respect the default of keeping list items on
+  one line inside quotes (#426).
+
 2025.4.15
 =========
 ----
