@@ -254,3 +254,21 @@ def test_strong_emptied() -> None:
     h.strong_mark = ""
     string = "A <b>B</b> <i>C</i>."
     assert h.handle(string) == "A B _C_.\n\n"
+
+
+def test_nested_list_after_ninth_item() -> None:
+    source = '<ol start="9"><li>a</li><li>b<ul><li>c</li></ul></li></ol>'
+    assert html2text.html2text(source) == "  9. a\n  10. b\n      * c\n\n"
+
+
+def test_nested_list_with_two_wide_markers() -> None:
+    source = (
+        '<ol start="10"><li>x<ol start="99"><li>y'
+        "<ul><li>z</li></ul></li></ol></li></ol>"
+    )
+    assert html2text.html2text(source) == "  10. x\n      99. y\n          * z\n\n"
+
+
+def test_preformatted_in_three_digit_item() -> None:
+    source = '<ol start="100"><li>A<pre>code</pre></li></ol>'
+    assert html2text.html2text(source).splitlines()[-2] == "           code"

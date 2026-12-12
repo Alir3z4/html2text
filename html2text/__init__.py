@@ -643,14 +643,12 @@ class HTML2Text(html.parser.HTMLParser):
                 if self.google_doc:
                     self.o("  " * self.google_nest_count(tag_style))
                 else:
-                    # Indent two spaces per list, except use three spaces for an
-                    # unordered list inside an ordered list.
-                    # https://spec.commonmark.org/0.28/#motivation
-                    # TODO: line up <ol><li>s > 9 correctly.
-                    parent_list = None
-                    for list in self.list:
-                        self.list_code_indent += "   " if parent_list == "ol" else "  "
-                        parent_list = list.name
+                    # Align nested items with the content after each parent marker.
+                    if self.list:
+                        self.list_code_indent = "  "
+                    for parent in self.list[:-1]:
+                        width = len(str(parent.num)) + 2 if parent.name == "ol" else 2
+                        self.list_code_indent += " " * width
                     self.o(self.list_code_indent)
 
                 if li.name == "ul":
@@ -658,8 +656,9 @@ class HTML2Text(html.parser.HTMLParser):
                     self.o(self.ul_item_mark + " ")
                 elif li.name == "ol":
                     li.num += 1
-                    self.list_code_indent += "   "
-                    self.o(str(li.num) + ". ")
+                    marker = str(li.num) + ". "
+                    self.list_code_indent += " " * len(marker)
+                    self.o(marker)
                 self.start = True
 
         if tag in ["table", "tr", "td", "th"]:
