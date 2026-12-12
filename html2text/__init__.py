@@ -54,6 +54,7 @@ class HTML2Text(html.parser.HTMLParser):
         self.split_next_td = False
         self.td_count = 0
         self.table_start = False
+        self.table_padding_started = False
         self.unicode_snob = config.UNICODE_SNOB  # covered in cli
         self.escape_snob = config.ESCAPE_SNOB  # covered in cli
         self.links_each_paragraph = config.LINKS_EACH_PARAGRAPH
@@ -662,6 +663,9 @@ class HTML2Text(html.parser.HTMLParser):
                     self.o(str(li.num) + ". ")
                 self.start = True
 
+        if tag == "caption" and not (self.ignore_tables or self.bypass_tables):
+            self.p()
+
         if tag in ["table", "tr", "td", "th"]:
             if self.ignore_tables:
                 if tag == "tr":
@@ -687,18 +691,22 @@ class HTML2Text(html.parser.HTMLParser):
                         self.o("</{}>".format(tag))
 
             else:
-                if tag == "table":
-                    if start:
-                        self.table_start = True
-                        if self.pad_tables:
-                            self.o("<" + config.TABLE_MARKER_FOR_PAD + ">")
-                            self.o("  \n")
-                    else:
-                        if self.pad_tables:
-                            # add break in case the table is empty or its 1 row table
-                            self.soft_br()
-                            self.o("</" + config.TABLE_MARKER_FOR_PAD + ">")
-                            self.o("  \n")
+                if tag == "table" and start:
+                    self.table_start = True
+                    self.table_padding_started = False
+                if self.pad_tables:
+                    # Keep captions outside the rows that get padded.
+                    if not self.table_padding_started and (
+                        (start and tag in ["tr", "td", "th"])
+                        or (tag == "table" and not start)
+                    ):
+                        self.o("<" + config.TABLE_MARKER_FOR_PAD + ">")
+                        self.o("  \n")
+                        self.table_padding_started = True
+                    if tag == "table" and not start:
+                        self.soft_br()
+                        self.o("</" + config.TABLE_MARKER_FOR_PAD + ">")
+                        self.o("  \n")
                 if tag in ["td", "th"] and start:
                     if self.split_next_td:
                         self.o("| ")
