@@ -116,6 +116,8 @@ class HTML2Text(html.parser.HTMLParser):
         self.pre_indent = ""
         self.list_code_indent = ""
         self.code = False
+        self.code_buffer: Optional[List[str]] = None
+        self.code_depth = 0
         self.quote = False
         self.br_toggle = ""
         self.lastWasNL = False
@@ -159,8 +161,22 @@ class HTML2Text(html.parser.HTMLParser):
         if s:
             self.lastWasNL = s[-1] == "\n"
 
+    def _flush_code_buffer(self) -> None:
+        if self.code_buffer is None:
+            return
+        content = "".join(self.code_buffer)
+        self.code_buffer = None
+        self.code_depth = 0
+        self.code = False
+        longest = max((len(run) for run in re.findall(r"`+", content)), default=0)
+        fence = "`" * (longest + 1)
+        if content.startswith("`") or content.endswith("`"):
+            content = " " + content + " "
+        self.o(fence + content + fence)
+
     def finish(self) -> str:
         self.close()
+        self._flush_code_buffer()
 
         self.pbr()
         self.o("", force="end")
@@ -474,8 +490,15 @@ class HTML2Text(html.parser.HTMLParser):
                 self.handle_emphasis(start, tag_style, parent_style)
 
         if tag in ["kbd", "code", "tt"] and not self.pre:
-            self.o("`")  # TODO: `` `this` ``
-            self.code = not self.code
+            if start:
+                if self.code_depth == 0:
+                    self.code = True
+                    self.code_buffer = []
+                self.code_depth += 1
+            elif self.code_depth:
+                self.code_depth -= 1
+                if self.code_depth == 0:
+                    self._flush_code_buffer()
 
         if tag == "abbr":
             if start:
@@ -759,6 +782,12 @@ class HTML2Text(html.parser.HTMLParser):
         """
         if self.abbr_data is not None:
             self.abbr_data += data
+
+        if self.code_buffer is not None:
+            if puredata and not self.pre:
+                data = re.sub(r"\s+", r" ", data)
+            self.code_buffer.append(data)
+            return
 
         if not self.quiet:
             if self.google_doc:
