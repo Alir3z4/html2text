@@ -233,6 +233,18 @@ def get_baseline(fn):
     return cleanup_eol(out)
 
 
+def test_sup_sub_text_by_default():
+    html = "<p>10<sup>5</sup> and H<sub>2</sub>O</p>"
+    assert html2text.HTML2Text().handle(html).strip() == "105 and H2O"
+
+
+def test_include_sup_sub_in_code():
+    h = html2text.HTML2Text()
+    h.include_sup_sub = True
+    html = "<code>10<sup>5</sup> + x<sub>i</sub></code>"
+    assert h.handle(html).strip() == "`10<sup>5</sup> + x<sub>i</sub>`"
+
+
 def test_tag_callback():
     def _skip_certain_tags(h2t, tag, attrs, start):
         if tag == "b":
