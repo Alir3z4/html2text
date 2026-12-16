@@ -54,6 +54,24 @@ To customize the options provided by the module the usage is as follows:
     text = text_maker.handle(html)
     print(text)
 
+### Superscripts and subscripts
+
+By default, html2text keeps the text inside `<sup>` and `<sub>` but drops the
+tags. For example, `10<sup>5</sup>` becomes `105`. To preserve the tags, use
+`--include-sup-sub` on the command line or set `include_sup_sub` in Python.
+
+```python
+import html2text
+
+html = "<p>10<sup>5</sup> and H<sub>2</sub>O</p>"
+h = html2text.HTML2Text()
+h.include_sup_sub = True
+print(h.handle(html).strip())
+# 10<sup>5</sup> and H<sub>2</sub>O
+```
+
+Inside a Markdown code span, the tags appear as literal text.
+
 
 Available Options
 -----------------

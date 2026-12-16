@@ -1,3 +1,8 @@
+Unreleased
+==========
+
+* #437: Document how to preserve superscript and subscript tags.
+
 2025.4.15
 =========
 ----

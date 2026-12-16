@@ -277,7 +277,7 @@ def main() -> None:
         dest="include_sup_sub",
         action="store_true",
         default=config.INCLUDE_SUP_SUB,
-        help="Include the sup and sub tags",
+        help="Keep <sup> and <sub> tags (default: keep only their text)",
     )
     args = p.parse_args()
 
