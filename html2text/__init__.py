@@ -658,6 +658,12 @@ class HTML2Text(html.parser.HTMLParser):
                     self.o(self.ul_item_mark + " ")
                 elif li.name == "ol":
                     li.num += 1
+                    item_value = attrs.get("value")
+                    if item_value is not None:
+                        try:
+                            li.num = int(item_value)
+                        except ValueError:
+                            pass  # Keep the next ordinal for an invalid value.
                     self.list_code_indent += "   "
                     self.o(str(li.num) + ". ")
                 self.start = True
