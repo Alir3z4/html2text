@@ -5,7 +5,7 @@ import html.parser
 import re
 import string
 import urllib.parse as urlparse
-from textwrap import wrap
+from textwrap import TextWrapper
 from typing import Dict, List, Optional, Tuple, Union
 
 from . import config
@@ -30,6 +30,34 @@ from .utils import (
 )
 
 __version__ = __version_tuple__
+
+
+class _ProtectedHref(str):
+    """Mark a link for protection without adding Markdown to its URL."""
+
+
+class _ProtectedLinkWrapper(TextWrapper):
+    """Keep link destinations in one chunk while wrapping Markdown text."""
+
+    _protected_link = re.compile(
+        r"(?:(?<=\]\()|(?<=\]: ))<[^<>\n]*>|<[A-Za-z][A-Za-z0-9+.-]*:[^<>\s]*>"
+    )
+
+    def _split(self, text: str) -> List[str]:
+        links = iter(self._protected_link.finditer(text))
+        link = next(links, None)
+        chunks: List[str] = []
+        start = 0
+        end = 0
+        for chunk in super()._split(text):
+            end += len(chunk)
+            while link is not None and link.end() <= end:
+                link = next(links, None)
+            if link is None or end <= link.start():
+                chunks.append(text[start:end])
+                start = end
+        return chunks
+
 
 # TODO:
 # Support decoded entities with UNIFIABLE.
@@ -200,6 +228,10 @@ class HTML2Text(html.parser.HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         self.handle_tag(tag, {}, start=False)
 
+    def _link_destination(self, href: Optional[str]) -> str:
+        url = urlparse.urljoin(self.baseurl, href or "")
+        return f"<{url}>" if isinstance(href, _ProtectedHref) else url
+
     def previousIndex(self, attrs: Dict[str, Optional[str]]) -> Optional[int]:
         """
         :type attrs: dict
@@ -214,6 +246,11 @@ class HTML2Text(html.parser.HTMLParser):
         match = False
         for i, a in enumerate(self.a):
             if "href" in a.attrs and a.attrs["href"] == attrs["href"]:
+                # Images share the reference list but do not use link protection.
+                if isinstance(a.attrs["href"], _ProtectedHref) != isinstance(
+                    attrs["href"], _ProtectedHref
+                ):
+                    continue
                 if "title" in a.attrs or "title" in attrs:
                     if (
                         "title" in a.attrs
@@ -498,7 +535,7 @@ class HTML2Text(html.parser.HTMLParser):
             self.quote = not self.quote
 
         def link_url(self: HTML2Text, link: str, title: str = "") -> None:
-            url = urlparse.urljoin(self.baseurl, link)
+            url = self._link_destination(link)
             title = ' "{}"'.format(title) if title.strip() else ""
             self.o("]({url}{title})".format(url=escape_md(url), title=title))
 
@@ -516,7 +553,7 @@ class HTML2Text(html.parser.HTMLParser):
                     self.maybe_automatic_link = attrs["href"]
                     self.empty_link = True
                     if self.protect_links:
-                        attrs["href"] = "<" + attrs["href"] + ">"
+                        attrs["href"] = _ProtectedHref(attrs["href"])
                 else:
                     self.astack.append(None)
             else:
@@ -847,7 +884,7 @@ class HTML2Text(html.parser.HTMLParser):
                             "   ["
                             + str(link.count)
                             + "]: "
-                            + urlparse.urljoin(self.baseurl, link.attrs["href"])
+                            + self._link_destination(link.attrs["href"])
                         )
                         if "title" in link.attrs and link.attrs["title"] is not None:
                             self.out(" (" + link.attrs["title"] + ")")
@@ -961,6 +998,7 @@ class HTML2Text(html.parser.HTMLParser):
         if not self.body_width:
             return text
 
+        wrapper = _ProtectedLinkWrapper if self.protect_links else TextWrapper
         result = ""
         newlines = 0
         # I cannot think of a better solution for now.
@@ -989,12 +1027,11 @@ class HTML2Text(html.parser.HTMLParser):
                         # blockquote continuation: add the greater than symbol
                         # to the new lines
                         indent = "> "
-                    wrapped = wrap(
-                        para,
-                        self.body_width,
+                    wrapped = wrapper(
+                        width=self.body_width,
                         break_long_words=False,
                         subsequent_indent=indent,
-                    )
+                    ).wrap(para)
                     result += "\n".join(wrapped)
                     if para.endswith("  "):
                         result += "  \n"

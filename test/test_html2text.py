@@ -233,6 +233,56 @@ def get_baseline(fn):
     return cleanup_eol(out)
 
 
+@pytest.mark.parametrize("inline_links", [False, True])
+def test_protect_links_preserves_relative_destination_and_prose_wrapping(inline_links):
+    destination = "docs/alpha-beta-gamma-delta-epsilon/help.html"
+    converter = html2text.HTML2Text(bodywidth=20)
+    converter.protect_links = True
+    converter.inline_links = inline_links
+    markdown = converter.handle(
+        f'<p>alpha-beta-gamma-delta-epsilon <a href="{destination}">Details</a></p>'
+    )
+    assert f"<{destination}>" in markdown
+    assert "alpha-beta-gamma-\ndelta-epsilon" in markdown
+
+
+@pytest.mark.parametrize("inline_links", [False, True])
+@pytest.mark.parametrize("prefix", ["../", "https://example.org/"])
+def test_protected_links_with_baseurl(inline_links, prefix):
+    path = "long-chapter-review-edited/index.html"
+    converter = html2text.HTML2Text(baseurl="https://example.org/book/", bodywidth=22)
+    converter.protect_links = True
+    converter.inline_links = inline_links
+    markdown = converter.handle(f'<p>Read <a href="{prefix}{path}">Next</a> now</p>')
+    assert f"<https://example.org/{path}>" in markdown
+
+
+@pytest.mark.parametrize("image_first", [False, True])
+@pytest.mark.parametrize("src, path", [("p", "p"), ("&lt;p&gt;", "<p>")])
+def test_protected_reference_does_not_share_brackets_with_image(image_first, src, path):
+    converter = html2text.HTML2Text(baseurl="https://example.org/book/", bodywidth=0)
+    converter.protect_links = True
+    converter.inline_links = False
+    link = '<a href="p">page</a>'
+    image = f'<img src="{src}" alt="pic">'
+    pair = image + link if image_first else link + image
+    markdown = converter.handle(pair * 2)
+    link_id, image_id = (2, 1) if image_first else (1, 2)
+    assert markdown.count(f"[page][{link_id}]") == 2
+    assert markdown.count(f"![pic][{image_id}]") == 2
+    assert f"[{link_id}]: <https://example.org/book/p>" in markdown
+    assert f"[{image_id}]: https://example.org/book/{path}" in markdown
+
+
+def test_protect_links_preserves_autolink():
+    destination = "https://example.org/long-auto-link-destination"
+    converter = html2text.HTML2Text(bodywidth=24)
+    converter.protect_links = True
+    assert f"<{destination}>" in converter.handle(
+        f'<p>Before <a href="{destination}">{destination}</a> after.</p>'
+    )
+
+
 def test_tag_callback():
     def _skip_certain_tags(h2t, tag, attrs, start):
         if tag == "b":
