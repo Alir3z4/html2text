@@ -32,6 +32,10 @@ from .utils import (
 __version__ = __version_tuple__
 
 
+class _ProtectedHref(str):
+    """Mark a link for protection without adding Markdown to its URL."""
+
+
 class _ProtectedLinkWrapper(TextWrapper):
     """Keep link destinations in one chunk while wrapping Markdown text."""
 
@@ -224,6 +228,10 @@ class HTML2Text(html.parser.HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         self.handle_tag(tag, {}, start=False)
 
+    def _link_destination(self, href: Optional[str]) -> str:
+        url = urlparse.urljoin(self.baseurl, href or "")
+        return f"<{url}>" if isinstance(href, _ProtectedHref) else url
+
     def previousIndex(self, attrs: Dict[str, Optional[str]]) -> Optional[int]:
         """
         :type attrs: dict
@@ -238,6 +246,11 @@ class HTML2Text(html.parser.HTMLParser):
         match = False
         for i, a in enumerate(self.a):
             if "href" in a.attrs and a.attrs["href"] == attrs["href"]:
+                # Images share the reference list but do not use link protection.
+                if isinstance(a.attrs["href"], _ProtectedHref) != isinstance(
+                    attrs["href"], _ProtectedHref
+                ):
+                    continue
                 if "title" in a.attrs or "title" in attrs:
                     if (
                         "title" in a.attrs
@@ -522,7 +535,7 @@ class HTML2Text(html.parser.HTMLParser):
             self.quote = not self.quote
 
         def link_url(self: HTML2Text, link: str, title: str = "") -> None:
-            url = urlparse.urljoin(self.baseurl, link)
+            url = self._link_destination(link)
             title = ' "{}"'.format(title) if title.strip() else ""
             self.o("]({url}{title})".format(url=escape_md(url), title=title))
 
@@ -540,7 +553,7 @@ class HTML2Text(html.parser.HTMLParser):
                     self.maybe_automatic_link = attrs["href"]
                     self.empty_link = True
                     if self.protect_links:
-                        attrs["href"] = "<" + attrs["href"] + ">"
+                        attrs["href"] = _ProtectedHref(attrs["href"])
                 else:
                     self.astack.append(None)
             else:
@@ -871,7 +884,7 @@ class HTML2Text(html.parser.HTMLParser):
                             "   ["
                             + str(link.count)
                             + "]: "
-                            + urlparse.urljoin(self.baseurl, link.attrs["href"])
+                            + self._link_destination(link.attrs["href"])
                         )
                         if "title" in link.attrs and link.attrs["title"] is not None:
                             self.out(" (" + link.attrs["title"] + ")")
