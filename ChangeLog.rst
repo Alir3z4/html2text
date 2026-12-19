@@ -1,3 +1,9 @@
+Unreleased
+==========
+----
+
+* Preserve ordered list numbering when a list item sets its own ``value``.
+
 2025.4.15
 =========
 ----
