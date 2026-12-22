@@ -233,6 +233,13 @@ def get_baseline(fn):
     return cleanup_eol(out)
 
 
+def test_escape_list_markers_after_line_breaks():
+    source = "<p>First<br>+ next</p><blockquote>First<br>- next</blockquote>"
+    assert html2text.html2text(source).rstrip() == (
+        "First  \n\\+ next\n\n> First  \n> \\- next"
+    )
+
+
 def test_tag_callback():
     def _skip_certain_tags(h2t, tag, attrs, start):
         if tag == "b":

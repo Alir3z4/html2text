@@ -1,3 +1,9 @@
+Unreleased
+==========
+----
+
+* Fix #331 and #347: Keep inline list markers after entities and tags unescaped.
+
 2025.4.15
 =========
 ----

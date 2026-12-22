@@ -235,7 +235,9 @@ def escape_md(text: str) -> str:
     return config.RE_MD_CHARS_MATCHER.sub(r"\\\1", text)
 
 
-def escape_md_section(text: str, snob: bool = False) -> str:
+def escape_md_section(
+    text: str, snob: bool = False, *, at_line_start: bool = True
+) -> str:
     """
     Escapes markdown-sensitive characters across whole document sections.
     """
@@ -243,6 +245,9 @@ def escape_md_section(text: str, snob: bool = False) -> str:
 
     if snob:
         text = config.RE_MD_CHARS_MATCHER_ALL.sub(r"\\\1", text)
+
+    if not at_line_start:
+        return text
 
     text = config.RE_MD_DOT_MATCHER.sub(r"\1\\\2", text)
     text = config.RE_MD_PLUS_MATCHER.sub(r"\1\\\2", text)

@@ -380,6 +380,7 @@ class HTML2Text(html.parser.HTMLParser):
         if tag == "br" and start:
             if self.blockquote > 0:
                 self.o("  \n> ")
+                self.start = True
             else:
                 self.o("  \n")
 
@@ -908,7 +909,12 @@ class HTML2Text(html.parser.HTMLParser):
                 self.empty_link = False
 
         if not self.code and not self.pre and not entity_char:
-            data = escape_md_section(data, snob=self.escape_snob)
+            # An entity or inline tag can split a single line across callbacks.
+            data = escape_md_section(
+                data,
+                snob=self.escape_snob,
+                at_line_start=self.start or bool(self.p_p) or self.lastWasNL,
+            )
         self.preceding_data = data
         self.o(data, puredata=True)
 
