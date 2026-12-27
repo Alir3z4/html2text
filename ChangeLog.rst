@@ -1,3 +1,8 @@
+Unreleased
+==========
+
+* Fix #337: Keep hyphenated inline image URLs intact when wrapping text.
+
 2025.4.15
 =========
 ----

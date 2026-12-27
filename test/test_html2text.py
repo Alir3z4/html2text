@@ -254,3 +254,29 @@ def test_strong_emptied() -> None:
     h.strong_mark = ""
     string = "A <b>B</b> <i>C</i>."
     assert h.handle(string) == "A B _C_.\n\n"
+
+
+@pytest.mark.parametrize(
+    "source, expected",
+    [
+        ('<img src="alpha-beta.png">', "![](alpha-beta.png)"),
+        (
+            '<img src="alpha--beta.png" alt="bus map">',
+            "![bus\nmap](alpha--beta.png)",
+        ),
+        (
+            '<a href="site"><img src="alpha-beta.png"></a>',
+            "[![](alpha-beta.png)](site)",
+        ),
+        (
+            '<img src="one-two.png"> <img src="three-four.png">',
+            "![](one-two.png)\n![](three-four.png)",
+        ),
+        (
+            'well-known-name <img src="alpha-beta.png"> well-known-name',
+            "well-\nknown-name\n![](alpha-beta.png)\nwell-\nknown-name",
+        ),
+    ],
+)
+def test_wrap_image_destinations(source, expected):
+    assert html2text.html2text(source, bodywidth=10).rstrip() == expected
