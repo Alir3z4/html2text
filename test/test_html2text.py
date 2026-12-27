@@ -150,6 +150,11 @@ def generate_testdata():
             cmdline_args.append("--include-sup-sub")
             func_args = skip
 
+        if base_fn == "mathml.html":
+            module_args["mathml"] = True
+            cmdline_args.append("--mathml")
+            func_args = skip
+
         yield fn, module_args, cmdline_args, func_args
 
 
