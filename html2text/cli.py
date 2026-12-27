@@ -279,6 +279,12 @@ def main() -> None:
         default=config.INCLUDE_SUP_SUB,
         help="Include the sup and sub tags",
     )
+    p.add_argument(
+        "--mathml",
+        action="store_true",
+        default=config.MATHML,
+        help="Preserve TeX in MathML as inline or display math",
+    )
     args = p.parse_args()
 
     if args.filename and args.filename != "-":
@@ -335,5 +341,6 @@ def main() -> None:
     h.open_quote = args.open_quote
     h.close_quote = args.close_quote
     h.include_sup_sub = args.include_sup_sub
+    h.mathml = args.mathml
 
     sys.stdout.write(h.handle(html))

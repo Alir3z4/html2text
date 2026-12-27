@@ -76,6 +76,7 @@ simple indications of their function.
     - IMAGES_TO_ALT
     - IMAGES_WITH_SIZE
     - IGNORE_EMPHASIS
+    - MATHML preserve TeX supplied by MathML elements (disabled by default)
     - BYPASS_TABLES format tables in HTML rather than Markdown
     - IGNORE_TABLES ignore table-related tags (table, th, td, tr) while keeping rows
     - SINGLE_LINE_BREAK to use a single line break rather than two
@@ -137,6 +138,7 @@ Command line options
 | `--reference-links`                                    | Use reference links instead of inline links to create markdown
 | `--ignore-emphasis`                                    | Ignore all emphasis formatting in the html.
 | `--include-sup-sub`                                    | Include `<sub>` and `<sup>` tags.
+| `--mathml`                                             | Preserve TeX in MathML as inline or display math.
 | `-e`, `--asterisk-emphasis`                            | Use asterisk rather than underscore to emphasize text
 | `--unicode-snob`                                       | Use unicode throughout instead of ASCII
 | `--no-automatic-links`                                 | Do not use automatic links like <https://www.google.com/>
@@ -151,3 +153,18 @@ Command line options
 | `--default-image-alt`=`Image_Here`                     | Inserts the given `alt` text whenever images are missing `alt` values.
 | `--open-quote`=`"`                                     | Inserts the given text when opening a quote. Defaults to `"`.
 | `--close-quote`=`"`                                    | Inserts the given text when closing a quote. Defaults to `"`.
+
+### MathML with embedded TeX
+
+Set `converter.mathml = True` on an `HTML2Text` instance or pass `--mathml`
+to the CLI. For example, `<math alttext="x_1"><mi>x</mi></math>` becomes
+`$x_1$`. The first nonempty `<annotation>` with encoding `application/x-tex`
+or `application/x-latex` takes precedence over `alttext`. Use this option
+when the page supplies TeX in these fields. Some pages use `alttext` for
+natural-language descriptions instead.
+
+`display="block"` produces a separate `$$...$$` paragraph. Without an explicit
+`display` attribute, formulas that start with `\displaystyle` (optionally
+inside braces) also use display math. Lines containing TeX are left unwrapped.
+If neither source is present, html2text keeps the visible text and omits
+alternative annotations. It does not translate the MathML layout to TeX.

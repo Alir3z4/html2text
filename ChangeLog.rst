@@ -1,3 +1,9 @@
+Unreleased
+==========
+----
+
+* Feature #336: Preserve TeX in MathML with ``--mathml``.
+
 2025.4.15
 =========
 ----

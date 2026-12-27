@@ -6,12 +6,12 @@ import re
 import string
 import urllib.parse as urlparse
 from textwrap import wrap
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Optional, Set, Tuple, Union
 
 from . import config
 from ._typing import OutCallback
 from ._version import __version_tuple__
-from .elements import AnchorElement, ListElement
+from .elements import AnchorElement, ListElement, MathElement
 from .utils import (
     control_character_replacements,
     dumb_css_parser,
@@ -89,6 +89,10 @@ class HTML2Text(html.parser.HTMLParser):
         self.open_quote = config.OPEN_QUOTE  # covered in cli
         self.close_quote = config.CLOSE_QUOTE  # covered in cli
         self.include_sup_sub = config.INCLUDE_SUP_SUB  # covered in cli
+        self.mathml = config.MATHML
+        self._math: Optional[MathElement] = None
+        self._math_lines: Set[int] = set()
+        self._output_line = 0
 
         if out is None:
             self.out = self.outtextf
@@ -146,6 +150,8 @@ class HTML2Text(html.parser.HTMLParser):
 
     def handle(self, data: str) -> str:
         self.start = True
+        self._math_lines.clear()
+        self._output_line = 0
         self.feed(data)
         self.feed("")
         markdown = self.optwrap(self.finish())
@@ -156,11 +162,15 @@ class HTML2Text(html.parser.HTMLParser):
 
     def outtextf(self, s: str) -> None:
         self.outtextlist.append(s)
+        if self.mathml:
+            self._output_line += s.count("\n")
         if s:
             self.lastWasNL = s[-1] == "\n"
 
     def finish(self) -> str:
         self.close()
+        if self._math is not None:
+            self._finish_math()
 
         self.pbr()
         self.o("", force="end")
@@ -180,9 +190,15 @@ class HTML2Text(html.parser.HTMLParser):
         return outtext
 
     def handle_charref(self, c: str) -> None:
+        if self._math is not None:
+            self._math.handle_data(html.unescape("&#" + c + ";"))
+            return
         self.handle_data(self.charref(c), True)
 
     def handle_entityref(self, c: str) -> None:
+        if self._math is not None:
+            self._math.handle_data(html.entities.html5.get(c + ";", "&" + c + ";"))
+            return
         ref = self.entityref(c)
 
         # ref may be an empty string (e.g. for &lrm;/&rlm; markers that should
@@ -310,6 +326,12 @@ class HTML2Text(html.parser.HTMLParser):
             if self.tag_callback(self, tag, attrs, start) is True:
                 return
 
+        if self._math is not None:
+            self._math.handle_tag(tag, attrs, start)
+            if not self._math.depth:
+                self._finish_math()
+            return
+
         # first thing inside the anchor tag is another tag
         # that produces some output
         if (
@@ -321,6 +343,15 @@ class HTML2Text(html.parser.HTMLParser):
             self.o("[")
             self.maybe_automatic_link = None
             self.empty_link = False
+
+        if (
+            self.mathml
+            and tag == "math"
+            and start
+            and not (self.quiet or self.code or self.pre)
+        ):
+            self._math = MathElement(attrs)
+            return
 
         if self.google_doc:
             # the attrs parameter is empty for a closing tag. in addition, we
@@ -869,7 +900,37 @@ class HTML2Text(html.parser.HTMLParser):
             self.out(data)
             self.outcount += 1
 
+    def _finish_math(self) -> None:
+        math, self._math = self._math, None
+        assert math is not None
+        source = math.tex or math.alttext
+        # A missing closing tag can make the rest of the page part of the text.
+        if math.depth and math.text:
+            source = ""
+        block = math.block
+        if block:
+            self.p()
+        if source:
+            delimiter = "$$" if block else "$"
+            self._emit_data(delimiter + source + delimiter, math=True)
+            # Keep the original spacing, including explicit TeX line breaks.
+            self._math_lines.update(
+                range(self._output_line - source.count("\n"), self._output_line + 1)
+            )
+        else:
+            self.handle_data("".join(math.text).strip())
+        if block:
+            self.p()
+
     def handle_data(self, data: str, entity_char: bool = False) -> None:
+        if self._math is not None:
+            self._math.handle_data(data)
+            return
+        self._emit_data(data, entity_char)
+
+    def _emit_data(
+        self, data: str, entity_char: bool = False, math: bool = False
+    ) -> None:
         if not data:
             # Data may be empty for some HTML entities. For example,
             # LEFT-TO-RIGHT MARK.
@@ -907,10 +968,10 @@ class HTML2Text(html.parser.HTMLParser):
                 self.maybe_automatic_link = None
                 self.empty_link = False
 
-        if not self.code and not self.pre and not entity_char:
+        if not (self.code or self.pre or entity_char or math):
             data = escape_md_section(data, snob=self.escape_snob)
         self.preceding_data = data
-        self.o(data, puredata=True)
+        self.o(data, puredata=not math)
 
     def charref(self, name: str) -> str:
         if name[0] in ["x", "X"]:
@@ -969,7 +1030,11 @@ class HTML2Text(html.parser.HTMLParser):
         if not self.wrap_links:
             self.inline_links = False
         start_code = False
-        for para in text.split("\n"):
+        for line, para in enumerate(text.split("\n")):
+            if line in self._math_lines:
+                result += para + "\n"
+                newlines = 1
+                continue
             # If the text is between tri-backquote pairs, it's a code block;
             # don't wrap
             if self.backquote_code_style and para.lstrip().startswith("```"):
