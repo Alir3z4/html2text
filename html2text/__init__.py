@@ -5,7 +5,7 @@ import html.parser
 import re
 import string
 import urllib.parse as urlparse
-from textwrap import wrap
+from textwrap import TextWrapper
 from typing import Dict, List, Optional, Tuple, Union
 
 from . import config
@@ -33,6 +33,30 @@ __version__ = __version_tuple__
 
 # TODO:
 # Support decoded entities with UNIFIABLE.
+
+
+class _ImageWrapper(TextWrapper):
+    """Keep hyphens in image destinations from becoming line breaks."""
+
+    _image_start = re.compile(r"!\[(?:\\.|[^\[\]\\])*\]\(")
+
+    def _split(self, text: str) -> List[str]:
+        chunks: List[str] = []
+        start = 0
+        for match in self._image_start.finditer(text):
+            if match.end() <= start:
+                continue  # Adjacent images can share a word.
+            # Keep the whole word containing the destination together, including
+            # any enclosing link. Spaces in the alt text can still wrap.
+            left = text.rfind(" ", start, match.end()) + 1
+            right = text.find(" ", match.end())
+            if right == -1:
+                right = len(text)
+            chunks.extend(super()._split(text[start:left]))
+            chunks.append(text[left:right])
+            start = right
+        chunks.extend(super()._split(text[start:]))
+        return chunks
 
 
 class HTML2Text(html.parser.HTMLParser):
@@ -989,12 +1013,12 @@ class HTML2Text(html.parser.HTMLParser):
                         # blockquote continuation: add the greater than symbol
                         # to the new lines
                         indent = "> "
-                    wrapped = wrap(
-                        para,
+                    wrapper = _ImageWrapper if "![" in para else TextWrapper
+                    wrapped = wrapper(
                         self.body_width,
                         break_long_words=False,
                         subsequent_indent=indent,
-                    )
+                    ).wrap(para)
                     result += "\n".join(wrapped)
                     if para.endswith("  "):
                         result += "  \n"
