@@ -1,3 +1,9 @@
+Unreleased
+==========
+----
+
+* Fix #424: Keep long headings on one line when wrapping text.
+
 2025.4.15
 =========
 ----
