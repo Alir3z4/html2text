@@ -120,7 +120,7 @@ Command line options
 | `--version`                                            | Show program version number and exit
 | `-h`, `--help`                                         | Show this help message and exit
 | `--ignore-links`                                       | Do not include any formatting for links
-|`--protect-links`                                       | Protect links from line breaks surrounding them "+" with angle brackets
+|`--protect-links`                                       | Surround link destinations with angle brackets to prevent wrapping and keep parentheses and square brackets literal in inline URLs.
 |`--ignore-images`                                       | Do not include any formatting for images
 |`--images-as-html`                                      | Always write image tags as raw html; preserves "height", "width" and "alt" if possible.
 |`--images-to-alt`                                       | Discard image data, only keep alt text

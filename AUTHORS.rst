@@ -39,6 +39,7 @@ The AUTHORS/Contributors are (and/or have been):
 * Ryan Barrett <gh: snarfed>
 * Edward Ross <gh: EdwardJRoss>
 * Gregory Anders <gh: gpanders>
+* Mohammad Reza Kheiry <gh: mohamadkheiry>
 * Alex Vandiver <gh: alexmv>
 
 Maintainer:

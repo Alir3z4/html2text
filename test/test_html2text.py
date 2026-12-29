@@ -254,3 +254,12 @@ def test_strong_emptied() -> None:
     h.strong_mark = ""
     string = "A <b>B</b> <i>C</i>."
     assert h.handle(string) == "A B _C_.\n\n"
+
+
+@pytest.mark.parametrize("label", ["", "link"])
+def test_protected_link_keeps_parentheses_and_brackets(label: str) -> None:
+    h = html2text.HTML2Text()
+    h.protect_links = True
+    h.body_width = 0
+    url = "https://example.org/?q=(text)-)-[brackets]"
+    assert h.handle(f'<a href="{url}">{label}</a>') == f"[{label}](<{url}>)\n"

@@ -500,7 +500,12 @@ class HTML2Text(html.parser.HTMLParser):
         def link_url(self: HTML2Text, link: str, title: str = "") -> None:
             url = urlparse.urljoin(self.baseurl, link)
             title = ' "{}"'.format(title) if title.strip() else ""
-            self.o("]({url}{title})".format(url=escape_md(url), title=title))
+            if self.protect_links and url.startswith("<") and url.endswith(">"):
+                # Angle brackets already delimit the link destination.
+                url = url.replace("\\", "\\\\")
+            else:
+                url = escape_md(url)
+            self.o("]({url}{title})".format(url=url, title=title))
 
         if tag == "a" and not self.ignore_links:
             if start:

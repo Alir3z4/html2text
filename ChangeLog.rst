@@ -1,3 +1,8 @@
+Unreleased
+==========
+
+* #322: Keep parentheses and brackets literal in protected inline link URLs.
+
 2025.4.15
 =========
 ----
