@@ -205,6 +205,10 @@ def skipwrap(
     # If the text begins with only two "--", possibly preceded by
     # whitespace, that's an emdash; so wrap.
     stripped = para.lstrip()
+    # A line break would turn the rest of a heading into a paragraph.
+    if config.RE_HEADING.match(stripped):
+        return True
+
     if stripped[0:2] == "--" and len(stripped) > 2 and stripped[2] != "-":
         return False
 

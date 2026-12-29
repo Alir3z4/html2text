@@ -254,3 +254,19 @@ def test_strong_emptied() -> None:
     h.strong_mark = ""
     string = "A <b>B</b> <i>C</i>."
     assert h.handle(string) == "A B _C_.\n\n"
+
+
+@pytest.mark.parametrize("level", range(1, 7))
+def test_long_heading_stays_on_one_line(level):
+    h = html2text.HTML2Text()
+    h.body_width = 12
+    title = "A long section title"
+    html = f"<h{level}>{title}</h{level}><p>one two three four</p>"
+    assert h.handle(html) == f"{'#' * level} {title}\n\none two\nthree four\n\n"
+
+
+def test_long_heading_in_blockquote():
+    h = html2text.HTML2Text()
+    h.body_width = 12
+    html = "<blockquote><h2>A long section title</h2></blockquote>"
+    assert h.handle(html).rstrip() == "> ## A long section title"
