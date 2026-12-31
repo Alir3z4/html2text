@@ -1,3 +1,9 @@
+Unreleased
+==========
+----
+
+* Document Markdown escapes for numbered paragraphs and network paths (#399, #404).
+
 2025.4.15
 =========
 ----

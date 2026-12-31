@@ -38,8 +38,30 @@ Once installed the module can be used as follows.
     text = html2text.html2text(html)
     print(text)
 
-This converts the provided html to text( Markdown text) with all the
-options set to default.
+The default output is Markdown. Some backslashes in the source protect
+literal text when a Markdown reader displays it.
+
+### Why does the output contain extra backslashes?
+
+For example, these HTML paragraphs begin with a number and a network path:
+
+    <p>1. Hello</p>
+    <p>\\server\share</p>
+
+The corresponding Markdown source is:
+
+    1\. Hello
+
+    \\\server\share
+
+The backslash before the period keeps `1. Hello` in a paragraph. Without it,
+Markdown would start an ordered list. Use `<ol><li>Hello</li></ol>` in the
+input when you want a list.
+
+In the path, the first backslash escapes the second. The third is literal
+because it precedes a letter. A Markdown reader displays `\\server\share`.
+Removing backslashes from the output can change both the formatting and the
+path itself.
 
 Using Options
 --------------
